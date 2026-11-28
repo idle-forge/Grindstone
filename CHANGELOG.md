@@ -1,5 +1,17 @@
 # Changelog
 
+## 🧭 "Most suitable for my level" is the default
+
+- Woodcutting, Fishing, Mining, Combat, Ranged and Thieving now pick what suits your level out of
+  the box: Start goes to the training spot for your level and moves up as you level. Untick the
+  "best for my level" box on the Settings tab to choose by hand
+- New **Best monsters for my level** box for Combat and Ranged; Thieving picks who to pickpocket
+  the same way (a single Thieving run used to stay on men and women forever)
+- Settings saved before this update are switched over once (it says so in the log); what you
+  untick afterwards stays unticked
+- Firemaking's "better logs" hint no longer shows when logs are spawned (those are already the
+  best your level can light)
+
 ## 🎯 "Better for your level" hints
 
 - When a hand-picked choice trains slower than the best one for your level (copper at Mining 58,

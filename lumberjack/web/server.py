@@ -79,18 +79,18 @@ class Settings(BaseModel):
     keep_carried: bool = True         # never drop/bank what's in the backpack at Start (axe...)
     clear_at_start: bool = True       # drop logs/ore/fish/loot at Start (tools stay) - not firemaking
     recover: bool = True              # with game data: a crash/stall/death restarts the run, not ends it
-    auto_trees: bool = False          # choose trees + spot from the Stats-tab levels
+    auto_trees: bool = True           # choose trees + spot by level (the default: most suitable for my level)
     spawn_tools: bool = True          # spawn a missing axe/knife/tinderbox with ::item (singleplayer admin)
     # fishing task
     fish_method: str = "net"
-    auto_fish: bool = False           # best method for the Fishing level (of the learned ones)
+    auto_fish: bool = True            # best method for the Fishing level (of the learned ones)
     fish_spot: str | None = None      # walk here to fish (and back after a bank trip)
     cook: bool = True                 # cook the catch on a fire (chop a log + light it)
     cooked_action: str = "drop"       # "drop" | "bank" the cooked fish
     fire_trees: list[str] = ["willow", "oak", "tree"]
     # mining task
     ores: list[str] = ["copper", "tin"]
-    auto_ores: bool = False           # best ore for the Mining level (of the ones with a spot)
+    auto_ores: bool = True            # best ore for the Mining level (of the ones with a spot)
     mine_spot: str | None = None
     mine_full: str = "drop"           # "drop" | "bank"
     # combat task
@@ -103,6 +103,8 @@ class Settings(BaseModel):
     bury_bones: bool = False
     # thieving task
     thieve: list[str] = ["man", "woman"]      # NPCs to pickpocket
+    auto_targets: bool = True         # combat / ranged / thieving: the route's targets for my level
+    defaults_v: int = 1               # which "by level is the default" change this file has had
 
 
 class SpotIn(BaseModel):
@@ -228,7 +230,7 @@ def _levels():
         return {}
 
 
-STEP_OPTIONS = {"trees", "auto_trees", "when_full", "fish_method", "auto_fish", "cook", "cooked_action",
+STEP_OPTIONS = {"auto_targets", "trees", "auto_trees", "when_full", "fish_method", "auto_fish", "cook", "cooked_action",
                 "fire_trees", "ores", "auto_ores", "mine_full", "targets", "foods", "eat_below", "train",
                 "loot", "bury_bones", "fm_logs", "drop_at", "thieve", "spawn_tools", "clear_at_start",
                 "recover", "keep_carried", "map", "spots", "chop_spot", "fish_spot", "mine_spot",
@@ -318,6 +320,14 @@ def load_settings():
         data = json.loads(CONFIG.read_text())
         if "tree" in data:  # pre-multi-select config
             data["trees"] = [data.pop("tree")]
+        if "defaults_v" not in data:        # saved before "most suitable for my level" became the
+            data.update(auto_trees=True, auto_fish=True, auto_ores=True, auto_targets=True)   # default:
+            logging.getLogger("panel").info(          # switched on once - untick to pick by hand again
+                "Skills now pick what suits your level by default (trees, fishing method, ore, monsters)"
+                " - untick the 'best for my level' box on the Settings tab to choose yourself")
+            s = Settings(**data)
+            save_settings(s)
+            return s
         return Settings(**data)
     except Exception:
         return Settings()
@@ -513,7 +523,9 @@ def preflight(s: "Settings"):
     elif s.task == "thieving":
         if not _names_from_game():
             errors.append("Thieving needs the game's own data (it finds people to pickpocket in the NPC list).")
-        fixes.append(f"Pickpockets {'/'.join(s.thieve)} nearby; eats below {s.eat_below}% HP"
+        fixes.append((f"Pickpockets the best marks for your Thieving level (men, warriors, guards, knights, "
+                      f"paladins, heroes); eats below {s.eat_below}% HP" if s.auto_targets else
+                      f"Pickpockets {'/'.join(s.thieve)} nearby; eats below {s.eat_below}% HP")
                      + (" (spawns lobsters when out of food)." if s.spawn_tools else "."))
     elif s.task == "fishing":
         fishing_checks(s, errors, fixes, warnings)
@@ -596,7 +608,8 @@ def game_data_check(fixes, warnings):
 
 
 SWITCH_LABEL = {"auto_ores": "Best ore for my Mining level", "auto_trees": "Best trees for my levels",
-                "auto_fish": "Switch method as my Fishing level goes up"}
+                "auto_fish": "Switch method as my Fishing level goes up",
+                "auto_targets": "Best targets for my level"}
 
 
 def _nice(v):
@@ -616,7 +629,9 @@ def choice_hint(s, level):
         from lumberjack.skills.firemaking_task import LOG_LEVELS
         best = max((k for k, lv in LOG_LEVELS.items() if lv <= level), key=LOG_LEVELS.get, default=None)
         mine = max((LOG_LEVELS.get(k, 0) for k in s.fm_logs or []), default=0)
-        if best and mine < LOG_LEVELS[best] and (s.spawn_tools or not s.fm_logs):
+        if _fm_spawns(s):                   # spawned logs are already the best the level can light
+            return None
+        if best and mine < LOG_LEVELS[best]:
             return (f"Firemaking {level}: {best.replace('_', ' ')} give the most XP now - tick them "
                     f"(you have {_nice(s.fm_logs)} ticked).")
         return None
@@ -718,7 +733,12 @@ def mining_checks(s, errors, fixes, warnings):
 
 def combat_checks(s, errors, fixes, warnings):
     from lumberjack.ui import mouseover
-    if not s.targets:
+    by_level = s.auto_targets and _names_from_game()
+    if by_level:
+        fixes.append("Fights the monsters for your level at their training spot (chickens, cows, goblins, "
+                     "hill giants, ice warriors, ankou, fire giants) and moves up as you level - untick "
+                     "'Best monsters for my level' to fight what you tick.")
+    elif not s.targets:
         errors.append("Tick at least one monster to fight.")
     missing = [t for t in ["attack"] + list(s.targets) if not mouseover.available(t)]
     if missing and not _names_from_game():

@@ -515,7 +515,9 @@
     <div class="card" id="combat-card" hidden>
       <h2>Combat</h2>
       <div class="field">
-        <label>Monsters to fight</label>
+        <label><input id="auto_targets" type="checkbox" checked> Best monsters for my level
+          <span class="hint" style="margin:0">(goes to the training spot for your level and moves up as you level; thieving picks who to pickpocket the same way)</span></label>
+        <label style="margin-top:8px">Monsters to fight</label>
         <div id="targets" class="grid3"></div>
       </div>
       <div class="field">
@@ -944,6 +946,7 @@ function settings() {
     fire_trees: [...document.querySelectorAll("input[name=firetree]:checked")].map(el => el.value),
     ores: [...document.querySelectorAll("input[name=ore]:checked")].map(el => el.value),
     auto_ores: $("auto_ores").checked,
+    auto_targets: $("auto_targets").checked,
     mine_spot: $("mine_spot").value || null,
     mine_full: document.querySelector("input[name=minefull]:checked")?.value || "drop",
     targets: [...document.querySelectorAll("input[name=target]:checked")].map(el => el.value),
@@ -1041,6 +1044,8 @@ async function loadOptions() {
   $("ores").innerHTML = mo.ores.map(t => `
     <label class="opt"><input type="checkbox" name="ore" value="${t.id}" ${(s.ores || []).includes(t.id) ? "checked" : ""}>
       <span>${t.id[0].toUpperCase() + t.id.slice(1)}<small>lvl ${t.level}</small></span></label>`).join("");
+  $("auto_targets").checked = s.auto_targets !== false;
+  $("targets").style.opacity = s.auto_targets !== false ? .45 : 1;
   $("auto_ores").checked = !!s.auto_ores;
   $("ore-pick").style.opacity = s.auto_ores ? .45 : 1;
   const mf = document.querySelector(`input[name=minefull][value="${s.mine_full || "drop"}"]`);
@@ -1300,6 +1305,7 @@ document.querySelector("aside").addEventListener("change", (e) => {
   if (id === "start_spot") document.querySelector("input[name=start][value=spot]").checked = true;
   if (id === "auto_trees") $("tree-pick").style.opacity = e.target.checked ? .45 : 1;
   if (id === "auto_ores") $("ore-pick").style.opacity = e.target.checked ? .45 : 1;
+  if (id === "auto_targets") $("targets").style.opacity = e.target.checked ? .45 : 1;
   save();
 });
 

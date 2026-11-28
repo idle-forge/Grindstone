@@ -141,10 +141,10 @@ CHOICE = {
     "fishing": ("auto_fish", "fish_method"),
     "woodcutting": ("auto_trees", "trees"),
     "mining": ("auto_ores", "ores"),
-    "combat": (None, "targets"),
-    "ranged": (None, "targets"),
-    "slayer": (None, "targets"),
-    "thieving": (None, "thieve"),
+    "combat": ("auto_targets", "targets"),
+    "ranged": ("auto_targets", "targets"),
+    "slayer": ("auto_targets", "targets"),
+    "thieving": ("auto_targets", "thieve"),
 }
 
 
@@ -187,7 +187,8 @@ def start_for(route, settings, level):
     if not tiers:
         return None, {}, None
     switch, key = CHOICE.get(route, (None, None))
-    if key is None or (switch and settings.get(switch)):
+    # (the switch needs the level: without game data the hand pick decides, as before)
+    if key is None or (switch and settings.get(switch) and level is not None):
         place, opts = pick(route, level)
         nxt = next((t[0] for t in tiers if level is not None and t[0] > level), None)
         return place, opts, nxt
