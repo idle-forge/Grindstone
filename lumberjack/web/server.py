@@ -530,6 +530,12 @@ def preflight(s: "Settings"):
         if s.task == "ranged":
             fixes.append("Wears the best shortbow for your Ranged level and spawns its arrows (1000 at a time)."
                          if s.spawn_tools else "Wear a bow and arrows yourself (or tick 'Spawn missing tools').")
+    try:
+        hint = choice_hint(s, step_level(PlanStep(task=gather_route(s.task, s.train_mode)), _levels()))
+    except Exception:                       # a hint must never stop the checks
+        hint = None
+    if hint:
+        warnings.append(hint)
     game_data_check(fixes, warnings)
     if s.keep_carried and s.task in ("woodcutting", "firemaking"):
         if not _names_from_game():
@@ -587,6 +593,51 @@ def game_data_check(fixes, warnings):
     else:
         warnings.append("Game data isn't readable yet - close the game and start it again with the Grindstone "
                         "icon so the add-on is rebuilt. Until then the bot reads the screen.")
+
+
+SWITCH_LABEL = {"auto_ores": "Best ore for my Mining level", "auto_trees": "Best trees for my levels",
+                "auto_fish": "Switch method as my Fishing level goes up"}
+
+
+def _nice(v):
+    v = [v] if isinstance(v, str) else list(v or [])
+    return "/".join(x.replace("_", " ") for x in v) or "nothing"
+
+
+def choice_hint(s, level):
+    """A hand-picked choice that trains slower than the best one for the level (copper at Mining
+    58, willows at Woodcutting 70, chickens at Combat 50...): one sentence saying what's better,
+    or None. Shown before Start and logged when the run starts."""
+    from lumberjack.nav import training
+    if level is None:
+        return None
+    route = gather_route(s.task, s.train_mode)
+    if s.task == "firemaking":
+        from lumberjack.skills.firemaking_task import LOG_LEVELS
+        best = max((k for k, lv in LOG_LEVELS.items() if lv <= level), key=LOG_LEVELS.get, default=None)
+        mine = max((LOG_LEVELS.get(k, 0) for k in s.fm_logs or []), default=0)
+        if best and mine < LOG_LEVELS[best] and (s.spawn_tools or not s.fm_logs):
+            return (f"Firemaking {level}: {best.replace('_', ' ')} give the most XP now - tick them "
+                    f"(you have {_nice(s.fm_logs)} ticked).")
+        return None
+    tier = training.better_tier(route, s.model_dump(), level)
+    if tier is None:
+        return None
+    lv, place, opts = tier
+    switch, key = training.CHOICE[route]
+    what = opts.get(key)
+    skill = route.capitalize()
+    msg = f"{skill} {level}: you picked {_nice(getattr(s, key))}, but {_nice(what)} trains faster from {lv}"
+    if route == "mining":
+        from lumberjack.skills import mining
+        have = max((mining.xp_score(o, level) for o in s.ores or []), default=0)
+        new = max(mining.xp_score(o, level) for o in ([what] if isinstance(what, str) else what))
+        if have > 0 and new / have >= 1.1:
+            msg += f" (about {new / have:.1f}x the XP an hour)"
+    msg += f" at {place}." if place else "."
+    msg += (f" Tick '{SWITCH_LABEL[switch]}' to follow your level." if switch
+            else f" Pick {_nice(what)} to train faster.")
+    return msg
 
 
 def fishing_checks(s, errors, fixes, warnings):
@@ -829,6 +880,7 @@ class BotController:
     def start(self, s: Settings):
         if self.running:
             return "already running"
+        self._hinted = False                       # "better for your level": once per Start
         login_now()                                # logged out? auto login tries right away
         logging.getLogger("panel").info("Grindstone %s - starting %s", version.label(), s.task)
         if manual.busy:
@@ -1206,6 +1258,10 @@ class BotController:
                 rl = step_level(PlanStep(task=route), levels)
                 lv = min(x for x in (lv, rl) if x is not None) if (lv or rl) else None
             place_name, over, nxt = training.start_for(route, s.model_dump(), lv)
+            hint = choice_hint(s, lv) if not getattr(self, "_hinted", False) else None
+            if hint:
+                log.warning("Better for your level: %s", hint)
+                self._hinted = True
             if route != s.task:
                 nxt = None
             if place_name is None and not training.has_route(route) and training.underground(_my_tile()):

@@ -39,8 +39,10 @@ there to pick by hand.
 ### ⛏️ Mining
 Mines the chosen ores (or the best for your level). It learns which rock holds which ore as it
 goes, shared through `rock_ores.json`. Drops or banks when full.
-Route: copper/tin (1) → iron (15) at Varrock east mine → coal (30) at the Barbarian Village mine
-→ mithril + coal in the Mining guild (55).
+Route: copper/tin (1) → iron (29) at Varrock east mine → coal (81) at the Barbarian Village mine.
+Picked by XP an hour from the server's own mining formula: a new ore is slow right after you
+unlock it (iron at 15 hits ~5% of swings, coal at 30 ~2%, mithril at 55 ~4%), so iron is the
+power-mining ore from 29 until coal finally edges ahead in the 80s.
 
 ## Combat
 

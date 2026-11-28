@@ -35,21 +35,25 @@ from lumberjack.vision import rocks  # noqa: E402
 
 
 def test_best_ore():
+    """Most XP an hour by the server's swing chance, not the highest ore allowed: a new ore is
+    slow right after its level (iron at 15 ~5% a swing, coal at 30 ~2%, mithril at 55 ~4%)."""
     assert mining.best_ore(1, mining.AUTO_ORES) == "copper"
-    assert mining.best_ore(14, mining.AUTO_ORES) == "copper"
-    assert mining.best_ore(15, mining.AUTO_ORES) == "iron"
+    assert mining.best_ore(15, mining.AUTO_ORES) == "copper"
+    assert mining.best_ore(28, mining.AUTO_ORES) == "copper"
     assert mining.best_ore(29, mining.AUTO_ORES) == "iron"
-    assert mining.best_ore(30, mining.AUTO_ORES) == "coal"
-    assert mining.best_ore(54, mining.AUTO_ORES) == "coal"
-    assert mining.best_ore(55, mining.AUTO_ORES) == "mithril"
-    assert mining.best_ore(70, mining.AUTO_ORES) == "adamant"
-    assert mining.best_ore(99, mining.AUTO_ORES) == "rune"
-    # only spots for copper/tin/iron saved -> stay with what we can reach
-    assert mining.best_ore(60, mining.AUTO_ORES, have={"copper", "tin", "iron"}) == "iron"
+    assert mining.best_ore(58, mining.AUTO_ORES) == "iron"       # the v166 run: copper all night
+    assert mining.best_ore(80, mining.AUTO_ORES) == "iron"
+    assert mining.best_ore(81, mining.AUTO_ORES) == "coal"
+    assert mining.best_ore(99, mining.AUTO_ORES) == "coal"       # mithril+ never wins power-mining
+    assert mining.swing_chance("mithril", 55) < 0.05 and mining.swing_chance("iron", 58) > 0.8
+    assert mining.xp_score("iron", 58) > 1.6 * mining.xp_score("copper", 58)
+    # only spots for copper/tin saved -> stay with what we can reach
+    assert mining.best_ore(60, mining.AUTO_ORES, have={"copper", "tin"}) == "copper"
     # no spot fits at all -> fall back to the level choice
-    assert mining.best_ore(60, mining.AUTO_ORES, have={"rune"}) == "mithril"
+    assert mining.best_ore(60, mining.AUTO_ORES, have={"rune"}) == "iron"
     assert mining.best_ore(0) is None
-    assert mining.best_ore(40, ["gold", "silver"]) == "gold"
+    assert mining.best_ore(40, ["gold", "silver"]) == "silver"     # gold is slow right at 40
+    assert mining.best_ore(99, ["gold", "silver"]) == "gold"
 
 
 def test_order_ores():

@@ -62,11 +62,10 @@ ROUTES = {
         (62, "★ Piscatoris fishing", {"fish_method": "monkfish", "auto_fish": False}),  # ~2x the XP of sharks
         (65, "★ Karamja karambwan", {"fish_method": "karambwan", "auto_fish": False}),  # ~3.5x sharks
     ],
-    "mining": [
-        (1, "★ Varrock east mine", {"ores": ["copper", "tin"], "auto_ores": False}),
-        (15, "★ Varrock east mine", {"ores": ["iron"], "auto_ores": False}),
-        (30, "★ Barbarian mine", {"ores": ["coal"], "auto_ores": False}),
-        (55, "★ Mining guild", {"ores": ["mithril", "coal"], "auto_ores": False}),
+    "mining": [                        # power-mining XP by the server's swing chance (mining.xp_score):
+        (1, "★ Varrock east mine", {"ores": ["copper", "tin"], "auto_ores": False}),  # a new ore is slow
+        (29, "★ Varrock east mine", {"ores": ["iron"], "auto_ores": False}),          # right after its level
+        (81, "★ Barbarian mine", {"ores": ["coal"], "auto_ores": False}),            # (mithril never wins)
     ],
     "combat": [
         (1, "★ Lumbridge chickens", {"targets": ["chicken"]}),
@@ -147,6 +146,28 @@ CHOICE = {
     "slayer": (None, "targets"),
     "thieving": (None, "thieve"),
 }
+
+
+def _first(v):
+    return v if isinstance(v, str) else (list(v)[0] if v else None)
+
+
+def better_tier(route, settings, level):
+    """The pick made by hand is behind the route for this level: the route's tier for the level
+    (level, place, overrides), else None. Only when the "by level" switch is off and the pick is
+    on the route at all (a tier counts as picked when its main choice - its first tree, ore,
+    monster... - is ticked: "tree" alone isn't the oak tier)."""
+    tiers = ROUTES.get(route)
+    switch, key = CHOICE.get(route, (None, None))
+    if not tiers or key is None or level is None or (switch and settings.get(switch)):
+        return None
+    mine = settings.get(key)
+    mine = {mine} if isinstance(mine, str) else set(mine or [])
+    picked = [i for i, t in enumerate(tiers) if key in t[2] and _first(t[2][key]) in mine]
+    best = max((i for i, t in enumerate(tiers) if t[0] <= level), default=None)
+    if not picked or best is None or max(picked) >= best:
+        return None
+    return tiers[best]
 
 
 def _overlaps(mine, tier):

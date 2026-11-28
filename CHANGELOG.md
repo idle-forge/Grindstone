@@ -1,5 +1,16 @@
 # Changelog
 
+## 🎯 "Better for your level" hints
+
+- When a hand-picked choice trains slower than the best one for your level (copper at Mining 58,
+  oaks at Woodcutting 65, harpoon at Fishing 96, chickens at Combat 50, men at Thieving 45, oak
+  logs at Firemaking 62...), it says so in *Good to know* before Start and once in the log when
+  the run starts - with what's better and the box to tick. Never stops a run
+- **Mining picks by XP an hour now**, from the server's own formula: a new ore is slow right after
+  you unlock it, so it's copper/tin until 29, then iron (about 1.7x copper's XP at 58), then coal
+  from 81. "Best ore for my Mining level" used to jump to coal at 30 and mithril at 55, both
+  slower than iron
+
 ## 🔧 Autopilot fixes (summoning, hunter, agility, ranged)
 
 - **Summoning**: the bot can now scroll the pouch list to reach pouches below the part you can

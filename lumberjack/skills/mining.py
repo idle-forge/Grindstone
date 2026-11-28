@@ -48,6 +48,37 @@ ORE_LEVELS = {"clay": 1, "copper": 1, "tin": 1, "iron": 15, "silver": 20, "coal"
 MINE_TIMEOUT = {"clay": 30, "copper": 30, "tin": 30, "iron": 40, "silver": 60, "coal": 75,
                 "gold": 75, "mithril": 120, "adamant": 150, "rune": 240}
 DEFAULT_MINE_TIMEOUT = 60
+# The server (MiningNode + MiningListener.checkReward): each swing succeeds when
+#   random * 100*rate  <  random * (1 + level - ore level) * (1 + pickaxe ratio)
+# so an ore is slow right after its level (iron at 15 ~5%, coal at 30 ~2%, mithril at 55 ~4%).
+ORE_RATE = {"clay": (0.1, 5.0), "copper": (0.05, 17.5), "tin": (0.05, 17.5), "iron": (0.2, 35.0),
+            "silver": (0.3, 40.0), "coal": (0.4, 50.0), "gold": (0.6, 65.0), "mithril": (0.7, 80.0),
+            "adamant": (0.85, 95.0), "rune": (0.95, 125.0)}         # (rate, xp)
+PICK_RATIO = {"bronze_pickaxe": 0.05, "iron_pickaxe": 0.1, "steel_pickaxe": 0.2, "mithril_pickaxe": 0.3,
+              "adamant_pickaxe": 0.4, "rune_pickaxe": 0.5}
+# rocks that stay empty longer (server respawn ticks: iron 15-25, coal 50-100, mithril 200-400...)
+# give fewer ore an hour than the swing chance alone says, even with a few rocks to rotate
+RESPAWN_FACTOR = {"coal": 0.85, "gold": 0.7, "silver": 0.7, "mithril": 0.6, "adamant": 0.5, "rune": 0.3}
+
+
+def swing_chance(ore, level, pickaxe=None):
+    """Chance that one swing at `ore` gives an ore, from the server's formula."""
+    from lumberjack import items
+    if ore not in ORE_RATE or level < ORE_LEVELS.get(ore, 99):
+        return 0.0
+    rate, _ = ORE_RATE[ore]
+    a = 100.0 * rate
+    b = (1 + level - ORE_LEVELS[ore]) * (1.0 + PICK_RATIO.get(pickaxe or items.best_pickaxe(level), 0.05))
+    if b <= 0:
+        return 0.0
+    return 1 - a / (2 * b) if b >= a else b / (2 * a)
+
+
+def xp_score(ore, level, pickaxe=None):
+    """Relative Mining XP an hour of power-mining `ore` (XP per swing, less for slow respawns)."""
+    return swing_chance(ore, level, pickaxe) * ORE_RATE.get(ore, (1, 0))[1] * RESPAWN_FACTOR.get(ore, 1.0)
+
+
 # what auto mode chooses between (clay/silver/gold are side ores; ties go to the first)
 AUTO_ORES = ("rune", "adamant", "mithril", "coal", "iron", "copper", "tin")
 IDLE_GIVE_UP_S = 4              # clicked but never started moving/swinging
@@ -120,12 +151,15 @@ def order_ores(ores):
 
 
 def best_ore(level, allowed=None, have=None):
-    """Highest-level ore we can mine at `level`, from `allowed` (default all), preferring
-    ores listed in `have` (ores with a saved spot) when that leaves any. None if none fit."""
+    """The ore that gives the most XP an hour at `level` (xp_score - not simply the highest
+    one we may mine), from `allowed` (default all), preferring ores listed in `have` (ores with
+    a saved spot) when that leaves any. None if none fit."""
     pool = [o for o in (allowed or ORE_LEVELS) if ORE_LEVELS.get(o, 99) <= level]
     if have:
         pool = [o for o in pool if o in have] or pool
-    return max(pool, key=lambda o: ORE_LEVELS[o]) if pool else None
+    if not pool:
+        return None
+    return max(pool, key=lambda o: (xp_score(o, level), ORE_LEVELS[o]))
 
 
 def spot_ores(spot):
