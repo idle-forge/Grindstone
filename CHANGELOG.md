@@ -1,5 +1,14 @@
 # Changelog
 
+## 🔑 Auto login waits for a server that's still starting
+
+- When the game is still connecting to its singleplayer server (it can take a minute or two after
+  the game opens), auto login now waits for it - up to 2.5 minutes - instead of calling it a
+  failed login after 30 seconds and then getting stuck on "not at an idle login screen"
+- A server that never answers isn't counted towards the "3 failed logins" pause (nothing is wrong
+  with the account): it keeps trying and says plainly that the game can't reach its server, and
+  what to do
+
 ## 📊 Recent progress card, smarter Autopilot bench, leaner backpack
 
 - **Recent progress** card on the panel (12 h / 24 h / 7 days) and on the phone page: time

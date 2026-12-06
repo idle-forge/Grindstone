@@ -2756,6 +2756,14 @@ LOGIN_REPLIES = {3: "wrong username or password", 4: "the account is disabled",
                  13: "the server couldn't complete the login", 14: "the server is being updated",
                  16: "too many login attempts - wait a few minutes", 21: "just left another world - wait"}
 LOGIN_WAIT_REPLIES = {5, 7, 8, 9, 13, 14, 16, 21}
+# the client's own codes while it talks to the server: not an answer about the account at all
+LOGIN_CONNECTING = -3               # the attempt is still running (the server hasn't answered yet)
+LOGIN_NO_SERVER = {-1: "the game server didn't answer in time", -2: "the game couldn't connect to its server",
+                   -3: "the game is still connecting to its server"}
+LOGIN_WAIT_S = 30                   # how long a login normally gets
+LOGIN_CONNECT_S = 150               # ... and while the client is still connecting (a server starting up)
+SERVER_HELP = ("the singleplayer server may still be starting (it can take a minute or two) - if this "
+               "keeps up, close the game and its server window and start them again with the Grindstone icon")
 
 
 def load_login():
@@ -2821,7 +2829,13 @@ def auto_login():
             continue                          # no game / an add-on without login: nothing to do
         if not r.get("ok"):
             # e.g. the login screen is showing a message or busy: say so (once a minute), retry
-            _login_why = f"Auto login is waiting for the login screen: {r.get('why') or 'not ready'}"
+            why = r.get("why") or "not ready"
+            try:                              # an attempt already running: that's what it waits for
+                if gs.login_status().get("step"):
+                    why = f"the game is still connecting to its server - {SERVER_HELP}"
+            except Exception:
+                pass
+            _login_why = f"Auto login is waiting for the login screen: {why}"
             if time.monotonic() - not_ready_said > 60:
                 not_ready_said = time.monotonic()
                 log.warning("%s - trying again", _login_why)
@@ -2829,21 +2843,37 @@ def auto_login():
         _login_why = None
         last_try = time.monotonic()
         log.info("Logging in as %s", cfg["user"])
-        end = time.monotonic() + 30
-        state, reply = 10, None
-        while time.monotonic() < end:
+        began = time.monotonic()
+        state, reply, step, said = 10, None, None, False
+        while True:
             time.sleep(1)
             try:
                 st = gs.login_status()
             except GameStateError:
-                break
-            state, reply = st.get("state"), st.get("reply", reply)
+                if time.monotonic() - began > LOGIN_CONNECT_S:
+                    break
+                continue                      # the game hitched (a server starting up): keep watching
+            state, reply, step = st.get("state"), st.get("reply", reply), st.get("step")
             if state == 30:
                 break
+            waited = time.monotonic() - began
+            connecting = bool(step) or reply == LOGIN_CONNECTING      # no answer yet: not a refusal
+            if waited > (LOGIN_CONNECT_S if connecting else LOGIN_WAIT_S):
+                break
+            if connecting and waited > LOGIN_WAIT_S and not said:
+                said = True
+                log.info("Still connecting to the game server - giving it up to %d s more",
+                         LOGIN_CONNECT_S - LOGIN_WAIT_S)
         if state == 30:
             log.info("Logged in")
             fails = 0
             _click_play(gs, log)
+            continue
+        if reply in LOGIN_NO_SERVER or step:
+            # the server never answered: nothing wrong with the account, so no "3 strikes" pause
+            _login_why = f"The game can't reach its singleplayer server ({LOGIN_NO_SERVER.get(reply, 'no answer')}) - {SERVER_HELP}"
+            log.warning("%s - trying again", _login_why)
+            last_try = time.monotonic() - LOGIN_RETRY_S + 10          # again in 10 s, once it's idle
             continue
         why = LOGIN_REPLIES.get(reply)
         if reply in LOGIN_WAIT_REPLIES:

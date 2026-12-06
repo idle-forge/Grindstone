@@ -40,6 +40,7 @@ PROBLEMS = [
     (r"Waiting for the game to be up and logged in - ", "Logged out - the bot is waiting to log in", 4),
     (r"Auto login is waiting for the login screen", "Auto login can't log in yet", 3),
     (r"Login didn't go through", "Login problem", 3),
+    (r"can't reach its singleplayer server", "The game can't reach its server", 4),
     (r"window is minimized", "The game window is minimized - the bot is waiting", 3),
     (r"Died \d+ times", "Your character keeps dying", 4),
     (r"Couldn't resume", "Couldn't resume after a restart", 4),
