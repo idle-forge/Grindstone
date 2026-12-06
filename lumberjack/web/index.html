@@ -177,6 +177,20 @@
   details.need[open] > summary::before { content: "▾"; }
   details.need > summary small { font-weight: 400; opacity: .8; }
   details.need:not([open]) > summary small::after { content: " - click to show"; }
+  .recap .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .recap .seg button { border: 0; border-radius: 0; padding: 4px 10px; font-size: 12px; background: transparent;
+                       color: var(--muted); box-shadow: none !important; transform: none !important; }
+  .recap .seg button[aria-pressed="true"] { background: var(--panel2); color: var(--gold); }
+  .recap .head { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+  .recap table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .recap td { padding: 5px 0; border-top: 1px solid var(--line); }
+  .recap td:not(:first-child) { text-align: right; }
+  .recap td .up { color: var(--green); }
+  .recap .xpbar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+  .recap .xpbar i { display: block; height: 100%; background: var(--gold); }
+  .recap .probs { margin-top: 10px; font-size: 13px; }
+  .recap .probs div { padding: 3px 0; overflow-wrap: anywhere; }
+  .recap .probs b { color: var(--gold); }
   /* ---- motion (subtle): hover lift, press, loading, pops, toasts - off with "reduce motion" ---- */
   button { transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease, filter .14s ease, background-color .14s ease; }
   button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(226,181,74,.16); }
@@ -309,6 +323,17 @@
         <thead><tr><th>Skill</th><th>Level</th><th>XP gained</th><th>XP / hour</th><th>To next level</th><th>Time to level</th></tr></thead>
         <tbody></tbody>
       </table>
+    </div>
+    <div class="card recap" style="margin-top:16px" id="recap-card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Recent progress</h2>
+        <div class="seg" role="group" aria-label="Period">
+          <button type="button" data-hours="12">12 h</button>
+          <button type="button" data-hours="24" aria-pressed="true">24 h</button>
+          <button type="button" data-hours="168">7 days</button>
+        </div>
+      </div>
+      <div id="recap" class="hint" style="margin:8px 0 0">No runs yet - what each run gained shows up here.</div>
     </div>
     <div class="card" style="margin-top:16px" id="skills-card">
       <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -1226,6 +1251,41 @@ async function loadHistory() {
     `</div>`;
 }
 
+// ---- recent progress (what the last runs gained, and what went wrong) ----
+let recapHours = 24;
+try { recapHours = Number(localStorage.getItem("gs-recap-hours")) || 24; } catch (e) {}
+async function loadRecap() {
+  document.querySelectorAll("#recap-card .seg button").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.hours) === recapHours));
+  let h;
+  try { h = await (await fetch(`/api/history?hours=${recapHours}`)).json(); } catch { return; }
+  const period = recapHours >= 48 ? `${Math.round(recapHours / 24)} days` : `${recapHours} hours`;
+  if (!h.runs) { $("recap").className = "hint"; $("recap").textContent = `No runs in the last ${period}.`; return; }
+  const mins = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)} min`;
+  const top = Math.max(1, ...Object.values(h.xp));
+  const rows = Object.entries(h.xp).map(([k, n]) => {
+    const lv = h.levels[k];
+    return `<tr><td>${esc(k[0].toUpperCase() + k.slice(1))}<div class="xpbar"><i style="width:${Math.max(2, Math.round(n / top * 100))}%"></i></div></td>` +
+      `<td>+${n.toLocaleString()} xp</td><td>${lv ? `<span class="up">${lv[0]} → ${lv[1]}</span>` : ""}</td></tr>`;
+  }).join("");
+  const gained = Object.values(h.levels).reduce((a, [x, y]) => a + (y - x), 0);
+  const probs = (h.reasons || []).map(r => `<div>${r.count > 1 ? `<b>${r.count}×</b> ` : ""}${esc(r.task || "")}: ${esc(r.reason)}</div>`).join("");
+  const rest = Object.entries(h.resting || {}).map(([t, m]) => `${esc(t)} (${mins(m)})`).join(", ");
+  $("recap").className = "";
+  $("recap").innerHTML =
+    `<div class="head"><div class="stat"><b>${mins(h.minutes)}</b><small>running</small></div>` +
+    `<div class="stat"><b>${(h.total_xp || 0).toLocaleString()}</b><small>xp gained</small></div>` +
+    `<div class="stat"><b>${gained}</b><small>level${gained === 1 ? "" : "s"} gained</small></div></div>` +
+    (rows ? `<table><tbody>${rows}</tbody></table>` : `<div class="hint">No XP gained.</div>`) +
+    `<div class="probs">` + (h.problems ? `<div class="hint" style="margin:0 0 2px">${h.problems} of ${h.runs} run(s) ended early:</div>${probs}`
+      : `<div class="hint" style="margin:0">All ${h.runs} run(s) ended well.</div>`) +
+    (rest ? `<div class="hint" style="margin:6px 0 0">Autopilot is resting: ${rest}</div>` : "") + `</div>`;
+}
+document.querySelectorAll("#recap-card .seg button").forEach(b => b.onclick = () => {
+  recapHours = Number(b.dataset.hours);
+  try { localStorage.setItem("gs-recap-hours", String(recapHours)); } catch (e) {}
+  loadRecap();
+});
+
 function renderPlaces() {
   const names = Object.keys(places);
   $("placelist").innerHTML = names.length ? names.map(n => `
@@ -1703,6 +1763,8 @@ loadOptions().then(runCheck);
 loadPlan();
 loadHistory();
 setInterval(loadHistory, 60000);
+loadRecap();
+setInterval(loadRecap, 60000);
 connect();
 </script>
 </body>

@@ -127,8 +127,15 @@ class BotBase:
                 # products (logs, ore, fish...) aren't "carried tools" and get dropped/banked as usual
                 self.keep_slots = actions.carried_keepers(self.ctx)
                 if self.keep_slots:
-                    self.log.info("Keeping %d tool(s)/item(s) (slots %s)", len(self.keep_slots),
-                                  ", ".join(str(s + 1) for s in sorted(self.keep_slots)))
+                    from lumberjack.core import backpack
+                    inv = backpack.slots() or []
+                    names = {}
+                    for i in sorted(self.keep_slots):
+                        k = (inv[i].get("key") or inv[i].get("name") or "?") if i < len(inv) else "?"
+                        names[k] = names.get(k, 0) + 1
+                    what = ", ".join(k.replace("_", " ") + (f" x{n}" if n > 1 else "") for k, n in names.items())
+                    self.log.info("Keeping %d tool(s)/item(s) (slots %s): %s", len(self.keep_slots),
+                                  ", ".join(str(s + 1) for s in sorted(self.keep_slots)), what)
                 return
             carried = {i for i, o in enumerate(inventory.occupied(self.grab())) if o}
             if len(carried) > MAX_KEPT:

@@ -159,6 +159,23 @@ def is_product(k, food=False):
     return kd in ("raw", "burnt", "log", "product", "loot") or (food and kd == "cooked")
 
 
+FIGHTING = ("combat", "ranged", "slayer", "magic", "thieving")
+
+
+def respawnable(k):
+    """Carried things the bot spawns again whenever a task wants them: cooked food, and the
+    bows, arrows, scimitars and armour it gives itself (items.BOWS / METALS). Never coins, and
+    nothing it doesn't know by name."""
+    from lumberjack import items
+    if not k or k == "coins":
+        return False
+    if kind(k) == "cooked":
+        return True
+    gear = {b for b, _, _ in items.BOWS} | {a for _, _, a in items.BOWS} | {"bronze_arrow", "iron_arrow"}
+    gear |= {f"{m}_{p}" for m, _ in items.METALS for p in ("scimitar",) + tuple(items.ARMOUR_PIECES)}
+    return k in gear
+
+
 def needed_for(k, task):
     """Does `task` use item `k`? Fishing cuts its own fire logs, so it wants an axe too; combat
     wants its food. Coins always stay (they cost nothing to carry: one slot)."""
@@ -172,4 +189,6 @@ def needed_for(k, task):
         return task == "mining"
     if kind(k) == "cooked":
         return task in ("combat", "ranged", "slayer", "thieving", "magic")
+    if respawnable(k):
+        return task in FIGHTING             # (a spare bow or scimitar: only fighting tasks use it)
     return False

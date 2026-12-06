@@ -260,3 +260,14 @@ def test_drop_all_with_game_data_drops_products_by_name(monkeypatch):
     monkeypatch.setattr(actions, "drop_known", drop)
     actions.drop_all(types.SimpleNamespace(sleep=lambda s: None), keep={2})
     assert calls == [[1]]                                  # oak logs kept (slot 2), tools and food stay
+
+
+def test_food_and_bot_spawned_gear_are_respawnable_but_only_fighting_tasks_keep_them():
+    """v166 mining kept 6 slots, so every load was 22 ore, not 27: leftovers from the ranged run
+    that no tidy would drop. With spawning on they come back for free."""
+    for k in ("lobster", "yew_shortbow", "rune_arrow", "rune_scimitar", "adamant_platebody"):
+        assert B.respawnable(k), k
+        assert B.needed_for(k, "ranged") and not B.needed_for(k, "mining"), k
+    for k in ("coins", "dragon_scimitar", "rune_pickaxe", "abyssal_whip", None):
+        assert not B.respawnable(k), k                # unknown or precious: never dropped
+    assert B.needed_for("rune_pickaxe", "mining") and B.needed_for("coins", "mining")

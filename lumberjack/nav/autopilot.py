@@ -11,8 +11,10 @@ a plan step with place "auto" (the training route: right spot + settings for the
        multiple of 10 - and it stays on that skill until the milestone is reached (a run that
        stops gaining XP is ended by the stall guard and counts as a problem)
 
-A task that ends badly (after its 3 tries) is rested for COOLDOWN_S, so one broken skill can't
-stall the run.
+A task that ends badly (after its 3 tries) is benched, so one broken skill can't stall the run:
+an hour the first time, then 3 h, 6 h and 12 h while it keeps failing (a skill that failed
+straight after its last bench - summoning with a pouch it can't make, hunter with a full pack -
+used to come back every hour forever). A good run clears it.
 """
 import time
 
@@ -31,6 +33,7 @@ PRAYER_EARLY = 43
 STEP_MINUTES = None                # no time cap: a step ends at its milestone level
 FAILS_BEFORE_REST = 1        # a step only "fails" after 3 tries of its own: rest it straight away
 COOLDOWN_S = 3600
+BENCH_S = (COOLDOWN_S, 3 * 3600, 6 * 3600, 12 * 3600)     # 1st, 2nd, 3rd, later failures in a row
 
 
 def task_level(task, levels):
@@ -52,17 +55,28 @@ class Autopilot:
         self.tasks = [t for t in TASK_SKILL if t not in set(skip)]
         self.fails = {}
         self.rest_until = {}
+        self.strikes = {}                   # task -> benches in a row (no good run in between)
 
     def done(self, task, ok, now=None):
         """Record how a step went."""
         now = time.monotonic() if now is None else now
         if ok:
             self.fails[task] = 0
-            return
+            self.strikes[task] = 0
+            return None
         self.fails[task] = self.fails.get(task, 0) + 1
         if self.fails[task] >= FAILS_BEFORE_REST:
-            self.rest_until[task] = now + COOLDOWN_S
+            n = self.strikes[task] = self.strikes.get(task, 0) + 1
+            rest = BENCH_S[min(n, len(BENCH_S)) - 1]
+            self.rest_until[task] = now + rest
             self.fails[task] = 0
+            return rest                     # seconds benched (the caller says so in the log)
+        return None
+
+    def resting(self, now=None):
+        """{task: seconds left on the bench} for the tasks resting now."""
+        now = time.monotonic() if now is None else now
+        return {t: u - now for t, u in self.rest_until.items() if u > now}
 
     def next_step(self, levels, now=None):
         """(task, until level, minutes, why) - or None when every skill is at the target (or

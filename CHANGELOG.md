@@ -1,5 +1,18 @@
 # Changelog
 
+## 📊 Recent progress card, smarter Autopilot bench, leaner backpack
+
+- **Recent progress** card on the panel (12 h / 24 h / 7 days) and on the phone page: time
+  running, XP and levels gained per skill, and what went wrong - the same problem counted once
+  ("2x agility: died...") instead of a log to read through
+- **Autopilot benches a failing skill longer each time**: 1 h, then 3 h, 6 h and 12 h while it
+  keeps failing (it used to come back every hour forever); one good run clears it. The log says
+  how long, and the card shows which skills are resting
+- **Leaner backpack between tasks**: with spawning on, leftover food and the bows, arrows,
+  scimitars and armour the bot spawns itself are dropped when the next task doesn't use them (a
+  mining load was 22 ore instead of 27). Coins and anything it doesn't know by name always stay
+- The "Keeping N tool(s)/item(s)" line now names them
+
 ## 🧭 "Most suitable for my level" is the default
 
 - Woodcutting, Fishing, Mining, Combat, Ranged and Thieving now pick what suits your level out of

@@ -161,6 +161,11 @@
   <div id="health" hidden></div>
 </div>
 
+<div class="card" id="recap-card">
+  <h2>Last 24 hours</h2>
+  <div id="recap" class="hint" style="margin:0">No runs yet.</div>
+</div>
+
 <div class="card">
   <h2>Game view <span id="live-pill" class="pill run" hidden>● LIVE</span></h2>
   <div id="shotbox" hidden><img id="shot" alt="The bot's view of the game"></div>
@@ -500,6 +505,28 @@ $("ntest").onclick = async () => {
     : `Couldn't send: ${r.error || "unknown error"} (is the PC online?)`;
 };
 loadNotify();
+
+// ---- last 24 hours: what the runs gained and what went wrong ----
+async function loadRecap() {
+  let h;
+  try { h = await (await fetch("/api/history?hours=24")).json(); } catch (e) { return; }
+  if (!h.runs) { $("recap").textContent = "No runs in the last 24 hours."; return; }
+  const esc = (t) => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const mins = m => m >= 60 ? `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m` : `${Math.round(m)} min`;
+  const rows = Object.entries(h.xp).map(([k, n]) => {
+    const lv = h.levels[k];
+    return `<tr><td>${esc(cap(k))}</td><td>+${n.toLocaleString()} xp</td><td>${lv ? `<small>${lv[0]} → ${lv[1]}</small>` : ""}</td></tr>`;
+  }).join("");
+  const probs = (h.reasons || []).map(r => `<div>${r.count > 1 ? r.count + "× " : ""}${esc(r.task || "")}: ${esc(r.reason)}</div>`).join("");
+  const rest = Object.entries(h.resting || {}).map(([t, m]) => `${esc(t)} (${mins(m)})`).join(", ");
+  $("recap").className = "";
+  $("recap").innerHTML = `<div style="margin-bottom:8px"><b>${mins(h.minutes)}</b> running · <b>${(h.total_xp || 0).toLocaleString()}</b> xp · ${h.runs} run(s)</div>` +
+    (rows ? `<table><tbody>${rows}</tbody></table>` : "") +
+    `<div class="hint" style="margin-top:8px">` + (h.problems ? `${h.problems} run(s) ended early:${probs}` : "All runs ended well.") +
+    (rest ? `<div style="margin-top:6px">Autopilot is resting: ${rest}</div>` : "") + `</div>`;
+}
+loadRecap();
+setInterval(loadRecap, 60000);
 </script>
 </body>
 </html>

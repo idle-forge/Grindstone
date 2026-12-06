@@ -76,7 +76,23 @@ def summary(hours=24, now=None):
         for k, (a, b) in r.get("levels", {}).items():
             lv[k] = [min(a, lv.get(k, [a, b])[0]), max(b, lv.get(k, [a, b])[1])]
     good = ("time limit reached", "reached", "stopped from control panel", "F12 pressed")
+    bad = [r for r in rows if not str(r.get("reason", "")).startswith(good)]
     return {"hours": hours, "runs": len(rows), "minutes": round(sum(r.get("minutes", 0) for r in rows)),
             "xp": dict(sorted(xp.items(), key=lambda kv: -kv[1])), "levels": lv,
-            "problems": sum(1 for r in rows if not str(r.get("reason", "")).startswith(good)),
+            "total_xp": sum(xp.values()),
+            "problems": len(bad), "reasons": reasons(bad),
             "recent": rows[-15:][::-1]}
+
+
+def reasons(rows, top=5):
+    """What went wrong, most frequent first: [{"task", "reason", "count"}] - the same problem at
+    another tile or count is one line ("died - starting over back where we were" x3)."""
+    import re
+    seen = {}
+    for r in rows:
+        text = re.sub(r"\s*\[[^\]]*\]", "", str(r.get("reason") or "ended without a reason")).strip()
+        key = (r.get("task"), re.sub(r"\d+", "#", text))
+        if key not in seen:
+            seen[key] = {"task": r.get("task"), "reason": text[:140], "count": 0}
+        seen[key]["count"] += 1
+    return sorted(seen.values(), key=lambda d: -d["count"])[:top]

@@ -1241,7 +1241,13 @@ class BotController:
                                       total_target=plan.target * len(TRAINED_SKILLS))
                 log.info("Autopilot: %s - %s", task, why)
                 ok = self._run_step(step, plan, log)
-                ap.done(task, ok)
+                rest = ap.done(task, ok)
+                if rest and not self.stop_event.is_set():
+                    again = ap.strikes.get(task, 1)
+                    log.warning("%s is benched for %s%s - Autopilot trains the other skills meanwhile",
+                                task.capitalize(), _hours_text(rest / 3600),
+                                f" (it failed {again} times in a row)" if again > 1 else "")
+                self.plan_info["resting"] = {t: round(sec / 60) for t, sec in ap.resting().items()}
                 if not self.stop_event.is_set():
                     _mark_running(-1, end)
         except Exception as e:
@@ -1393,6 +1399,7 @@ class BotController:
                     self._recover(ctx)
                     # tidy first: a bank trip walks away, and the task starts where we stand
                     self._doing("tidying the backpack")
+                    self._tidy_respawn = bool(s.spawn_tools)
                     self._tidy_backpack(ctx, log, s.task)
                     if target:
                         where = place_name if target is place else f"{target['tile']}"
@@ -1654,7 +1661,11 @@ class BotController:
                     or (i in spare and inv[i]["key"] in backpack.STARTER)
                     # another task's tools (axe, pickaxe, knife...): spawned again when needed
                     or (task and i in spare and backpack.kind(inv[i]["key"]) == "tool"
-                        and inv[i]["key"] != "coins")]
+                        and inv[i]["key"] != "coins")
+                    # with spawning on: food and the fighting gear the bot spawns itself come back
+                    # for free, and each one costs a slot of every load (22 ore instead of 27)
+                    or (task and getattr(self, "_tidy_respawn", False) and i in spare
+                        and backpack.respawnable(inv[i]["key"]))]
         if not products and len(spare) < TIDY_SPARE:
             return
         from lumberjack.core import gamestate
@@ -2278,7 +2289,10 @@ def skills_get():
 @app.get("/api/history")
 def history_get(hours: float = 24):
     from lumberjack import history
-    return history.summary(hours)
+    out = history.summary(max(1.0, min(float(hours), 24 * 30)))
+    info = ctl.plan_info if ctl.running else None          # Autopilot's bench, while it runs
+    out["resting"] = dict((info or {}).get("resting") or {})
+    return out
 
 
 @app.get("/api/plan")
