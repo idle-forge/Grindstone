@@ -12,6 +12,9 @@ lumberjack/configs/
 # server/panel output from 'lumberjack start'
 logs/
 
+# automatic copies of the character save (this PC only, never uploaded)
+character_backups/
+
 # your own game data and places stay on your PC
 save/
 lumberjack/assets/places.json

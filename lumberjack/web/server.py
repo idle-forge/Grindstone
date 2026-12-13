@@ -2286,6 +2286,30 @@ def skills_get():
         return {"skills": [], "error": str(e)}
 
 
+class BackupIn(BaseModel):
+    action: str = "now"               # "now" | "restore"
+    name: str | None = None           # with "restore": the backup's folder name
+
+
+@app.get("/api/backups")
+def backups_get():
+    from lumberjack import save_backup
+    return save_backup.status()
+
+
+@app.post("/api/backups")
+def backups_post(b: BackupIn):
+    from lumberjack import save_backup
+    if b.action == "restore":
+        if ctl.running:
+            return JSONResponse({"ok": False, "error": "stop the bot first"}, status_code=400)
+        err = save_backup.restore(b.name or "")
+        return JSONResponse({"ok": err is None, "error": err, **save_backup.status()},
+                            status_code=200 if err is None else 400)
+    path, what = save_backup.backup("asked from the panel")
+    return {"ok": True, "made": path is not None, "message": what, **save_backup.status()}
+
+
 @app.get("/api/history")
 def history_get(hours: float = 24):
     from lumberjack import history
@@ -3070,6 +3094,8 @@ def main():
     threading.Thread(target=freeze_watchdog, name="freeze-watchdog", daemon=True).start()
     threading.Thread(target=auto_login, name="auto-login", daemon=True).start()
     threading.Thread(target=idle_updater, name="idle-updater", daemon=True).start()
+    from lumberjack import save_backup
+    threading.Thread(target=save_backup.loop, name="save-backup", daemon=True).start()
     notify.start(ctl.status, lambda: ctl.running)
     start_parker()
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")

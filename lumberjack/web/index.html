@@ -731,6 +731,18 @@
       </div>
       <div id="lgmsg" class="msg"></div>
     </div>
+    <!-- Character backups -->
+    <div class="card">
+      <h2>Character backups</h2>
+      <div class="hint" style="margin:0 0 10px">Your character only lives in the game's folder. Grindstone copies its save
+        when the panel starts and every 2 hours, and keeps the last 20 plus one a day for 30 days. Copies stay on
+        this PC and are never uploaded.</div>
+      <div id="backups" class="spots"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="bk_now" class="grow" type="button">Back up now</button>
+      </div>
+      <div id="bkmsg" class="hint"></div>
+    </div>
     <!-- Skill check -->
     <div class="card">
       <h2>Skill check</h2>
@@ -1710,6 +1722,37 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) viewWaiting();
   $("view").src = document.hidden ? "" : "/stream.mjpg?" + Date.now();
 });
+
+// ---- character backups ----
+function renderBackups(b) {
+  const when = t => t ? new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "?";
+  $("backups").innerHTML = b.recent.length ? b.recent.map(r => `
+    <div class="spot"><div class="nm">${esc(when(r.time))}${r.kept ? " 🔒" : ""}<small>${esc(
+      Object.entries(r.levels).map(([n, lv]) => `${n}: total level ${lv}`).join(", ") || "no character file")}</small></div>
+      <button type="button" data-restore="${esc(r.name)}" title="Put this save back into the game (the game must be closed)">Restore</button></div>`).join("")
+    : `<div class="hint">No backup yet - one is made when the panel starts with the game installed.</div>`;
+  $("bkmsg").textContent = b.count ? `${b.count} backup(s) in ${b.folder}` : "";
+  $("backups").querySelectorAll("[data-restore]").forEach(btn => btn.onclick = async () => {
+    if (!confirm("Restore this backup? Close the game and its server first. The save that's there now is backed up before it's replaced.")) return;
+    const w = busyButton(btn, "Restoring...");
+    const j = await post("/api/backups", { action: "restore", name: btn.dataset.restore });
+    w.done(j.ok);
+    toast(j.ok ? "Character save restored - start the game" : (j.error || "Couldn't restore"), !j.ok);
+    if (j.recent) renderBackups(j);
+  });
+}
+async function loadBackups() {
+  try { renderBackups(await (await fetch("/api/backups")).json()); } catch (e) {}
+}
+$("bk_now").onclick = async () => {
+  const w = busyButton($("bk_now"), "Backing up...");
+  const j = await post("/api/backups", { action: "now" });
+  w.done(!!j.ok);
+  toast(j.made ? "Character save backed up" : (j.message || "No backup made"), !j.ok);
+  if (j.recent) renderBackups(j);
+};
+loadBackups();
+setInterval(loadBackups, 300000);
 
 // ---- auto login ----
 async function loadLogin() {

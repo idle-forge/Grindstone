@@ -1,5 +1,16 @@
 # Changelog
 
+## 💾 Automatic character backups
+
+- Your character only lives in the game's folder, where one bad game update can wipe it.
+  Grindstone now copies the save (players, playerstats, eco, serverstore) to a
+  `character_backups` folder next to it when the panel starts and every 2 hours while it runs
+- Keeps the last 20 plus one a day for 30 days. Copies stay on your PC and are never uploaded
+- If the save suddenly holds far less XP than the last backup (a reset or wiped character), it
+  says so and keeps that earlier backup for good
+- **Tools tab › Character backups**: see the backups with their total level, **Back up now**, and
+  **Restore** (only with the game closed; the save that's there is backed up first)
+
 ## 🔑 Auto login waits for a server that's still starting
 
 - When the game is still connecting to its singleplayer server (it can take a minute or two after
